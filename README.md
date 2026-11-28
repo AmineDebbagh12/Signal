@@ -1,0 +1,60 @@
+# SIGnal
+
+SIGnal est un système d’information géographique destiné à décrire les réseaux électriques. La V1 doit permettre à plusieurs utilisateurs de cartographier un secteur pilote, de consulter et d’éditer ses ouvrages, de suivre leurs raccordements et de comparer le réseau actuel à deux scénarios d’évolution.
+
+## Architecture et compatibilité Windows
+
+- **Serveur applicatif en Rust** pour l’API, les règles métier et les traitements de connectivité électrique.
+- **PostgreSQL avec PostGIS** pour les données, les géométries et les contraintes d’intégrité. Les migrations du schéma sont écrites en SQL.
+- **Interface web en TypeScript avec OpenLayers** pour la carte et l’édition. L’interface donne accès aux fiches des ouvrages, aux schémas internes et aux scénarios selon les droits de l’utilisateur.
+- **Windows obligatoire pour toutes les applications utilisateur.** Les parcours de l’interface web sont testés dans un navigateur sous Windows. Si un utilitaire autonome est livré aux utilisateurs, par exemple pour l’import, son exécutable et ses éventuelles dépendances sont fournis et testés sous Windows.
+- Le développement peut se faire sous Ubuntu. Le serveur et ses outils d’administration peuvent tourner sous Linux.
+
+## Ouvrages et couches de la V1
+
+| Domaine | Périmètre de la V1 |
+| --- | --- |
+| Réseau extérieur HTA | Postes sources représentés avec leurs départs HTA, tronçons aériens et souterrains, postes HTA/BT, interrupteurs aériens, armoires de coupure et boîtes de jonction souterraines. |
+| Réseau extérieur BT | Tronçons aériens et souterrains, émergences BT, points de raccordement, références PRM lorsqu’elles sont connues et entrées de colonnes montantes d’immeubles. |
+| Connexions | Bornes électriques et nœuds de connexion capables de relier plusieurs bornes, notamment pour les dérivations. |
+| Intérieur d’un poste HTA/BT | Schéma éditable avec tableau HTA, interrupteurs internes, transformateur HTA/BT et tableau BT. |
+| Intérieur d’une colonne montante | Schéma éditable avec son entrée et ses dérivations. |
+| Événements réseau | Incidents et coupures pour travaux, avec leurs dates et les ouvrages concernés. |
+| Couches de contexte | Zones boisées et inondables consultables sous forme de polygones, avec leur source. |
+
+Le catalogue pourra ensuite accueillir les postes de répartition, les autotransformateurs, les postes clients HTA, les raccordements plus complexes et les supports avec leurs technologies, par exemple les voûtes et les œillets. Les schémas détaillés des postes sources et de répartition pourront inclure des rames HTB, des demi-rames HTA, des transformateurs HTB/HTA et HTA/HTA et des condensateurs phase-terre. La description détaillée des charges clients, la gestion opérationnelle des incidents et l’analyse de l’exposition aux zones de risque font également partie des évolutions envisagées.
+
+## Carte et connectivité électrique
+
+- **Géométrie.** Les ouvrages géolocalisés sont stockés en Lambert‑93, avec des coordonnées X/Y en mètres et `EPSG:2154` comme convention initiale du pilote en France métropolitaine. Le système de coordonnées déclaré à l’import est conservé dans les métadonnées. L’utilisateur peut afficher et filtrer les couches, consulter les fiches et modifier les tracés selon ses droits.
+- **Topologie.** Les ouvrages ont des identifiants stables. Les ouvrages raccordables exposent des bornes reliées par des nœuds de connexion. Un même nœud peut relier plusieurs bornes, ce qui couvre le besoin exprimé par le terme « hypernode ». Une intersection de tracés ne crée aucune connexion électrique à elle seule.
+- **Schémas internes.** Le schéma d’un poste ou d’une colonne montante dispose de sa propre disposition graphique. Ses bornes d’entrée et de sortie le raccordent au réseau extérieur par le même modèle de connexion.
+- **Parcours réseau.** Depuis un point de raccordement BT, l’utilisateur peut remonter vers le poste source en traversant le tableau BT, le transformateur et les ouvrages HTA en fonction des connexions et de l’état ouvert ou fermé déclaré des interrupteurs dans le scénario consulté.
+- **Évolution du catalogue.** Les relations électriques et les attributs essentiels sont structurés en SQL. Des attributs complémentaires validés par type d’ouvrage permettent d’ajouter des caractéristiques au fil du projet.
+
+## Scénarios et historique
+
+| Scénario | Fonctionnement |
+| --- | --- |
+| **Réseau actuel** | Réseau de référence publié. L’éditeur prépare ses modifications dans un brouillon qu’un utilisateur habilité peut publier. |
+| **Raccordements en file d’attente** | Scénario rattaché à une révision précise du réseau actuel. Il porte les ajouts, modifications et retraits liés aux projets en attente. |
+| **Projection à dix ans** | Scénario de planification rattaché à une révision identifiée, avec une année cible explicite. |
+
+L’utilisateur peut passer d’un scénario à l’autre et afficher leurs écarts. Quand le réseau actuel évolue, le recalage d’un scénario sur une nouvelle révision est une action explicite. Les ouvrages modifiés à la fois dans le scénario et dans le réseau de référence sont signalés pour résolution. Lorsqu’un raccordement est réalisé, ses modifications peuvent être reprises dans un brouillon du réseau actuel avant publication. Chaque publication crée une révision consultable avec son auteur et sa date.
+
+## Hébergement, accès et sauvegardes
+
+- **Hébergement.** L’application est déployée sur un serveur interne et accessible en HTTPS. PostgreSQL est accessible depuis le réseau privé.
+- **Profils.** Le lecteur consulte les données autorisées. L’éditeur peut aussi modifier les brouillons et les jeux de données pour lesquels il dispose du droit d’écriture. Le publieur peut publier les révisions. L’administrateur gère les profils et les autorisations.
+- **Accès par jeu de données.** Un profil peut consulter les tronçons et les postes avec un accès restreint aux PRM ou aux incidents. L’API applique les mêmes droits aux cartes, aux fiches, aux recherches et aux parcours réseau. Les accès SQL autorisés peuvent être limités par table ou par vue.
+- **Sauvegardes.** La sauvegarde est automatisée, chiffrée et conservée hors du serveur. Une restauration est testée sur une instance distincte. Les révisions conservent les états métier publiés. Les sauvegardes permettent de rétablir le service et ses données après une panne.
+
+## Jalons de livraison
+
+| Jalon | Livrable et critère de validation |
+| --- | --- |
+| **1. Cadrer le secteur pilote** | Décrire un réseau fictif ou autorisé, ouvrage par ouvrage et borne par borne. Le jeu comprend un départ HTA, deux postes HTA/BT, une dérivation BT, une colonne montante et quelques points de raccordement. Fixer les attributs obligatoires et les règles de raccordement du pilote. |
+| **2. Valider le modèle SQL et électrique** | Charger le pilote dans PostGIS et parcourir le réseau d’un point BT au poste source. Vérifier la traversée du transformateur, l’effet d’un interrupteur ouvert et l’indépendance de deux tronçons qui se croisent sans connexion déclarée. |
+| **3. Livrer la carte et l’édition** | Filtrer les couches, consulter les fiches, modifier un tracé et un raccordement, puis ouvrir et éditer un schéma interne. Tester la consultation et l’édition depuis un poste Windows dès ce jalon. |
+| **4. Livrer les scénarios** | Publier le réseau actuel, créer les deux scénarios, afficher les écarts, traiter un conflit lors d’un recalage et reprendre un raccordement réalisé dans un brouillon du réseau actuel. |
+| **5. Déployer et recetter** | Vérifier les droits sur le serveur, restaurer une sauvegarde sur une instance distincte et rejouer depuis Windows le parcours complet, de la connexion à la publication d’une révision selon les droits du profil. Vérifier sous Windows chaque utilitaire utilisateur livré. |
