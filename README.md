@@ -2,13 +2,14 @@
 
 SIGnal est un système d’information géographique destiné à décrire les réseaux électriques. La V1 doit permettre à plusieurs utilisateurs de cartographier un secteur pilote, de consulter et d’éditer ses ouvrages, de suivre leurs raccordements et de comparer le réseau actuel à deux scénarios d’évolution.
 
-## Architecture et compatibilité Windows
+## Architecture cible et compatibilité Windows
 
-- **Serveur applicatif en Rust** pour l’API, les règles métier et les traitements de connectivité électrique.
-- **PostgreSQL avec PostGIS** pour les données, les géométries et les contraintes d’intégrité. Les migrations du schéma sont écrites en SQL.
-- **Interface web en TypeScript avec OpenLayers** pour la carte et l’édition. L’interface donne accès aux fiches des ouvrages, aux schémas internes et aux scénarios selon les droits de l’utilisateur.
-- **Windows obligatoire pour toutes les applications utilisateur.** Les parcours de l’interface web sont testés dans un navigateur sous Windows. Si un utilitaire autonome est livré aux utilisateurs, par exemple pour l’import, son exécutable et ses éventuelles dépendances sont fournis et testés sous Windows.
-- Le développement peut se faire sous Ubuntu. Le serveur et ses outils d’administration peuvent tourner sous Linux.
+SIGnal sera livré sous la forme de deux logiciels.
+
+- **Serveur SIGnal.** Un programme Rust lancé sur une machine hôte, qui gère les connexions des clients, les droits, les règles électriques et les révisions. Il s’appuie sur PostgreSQL/PostGIS pour le stockage spatial et les requêtes SQL. Le service applicatif est joignable sur le réseau interne ou via un transfert de port si nécessaire. Le développement peut se faire sous Ubuntu et le serveur peut tourner sous Linux.
+- **Client SIGnal.** Une application de bureau installable sous Windows, avec Rust comme base privilégiée. L’utilisateur configure l’adresse du serveur et s’identifie depuis le logiciel. Le client interroge le serveur, affiche la carte, les fiches et les schémas internes, et permet aux éditeurs de préparer des modifications dans une copie de travail locale. Windows est également obligatoire pour les éventuels utilitaires livrés aux utilisateurs.
+
+Les lectures du client s’appuient sur des requêtes SQL exécutées sur le serveur. La proposition de départ consiste à faire exécuter par le service SIGnal des requêtes préparées selon le profil et la révision demandée. Le besoin d’écrire du SQL libre depuis le logiciel, via un accès de lecture à des tables ou des vues autorisées, reste à confirmer. Les modifications du réseau passent par la soumission d’une révision au service SIGnal, qui valide l’ensemble des changements avant de les accepter.
 
 ## Ouvrages et couches de la V1
 
@@ -34,6 +35,13 @@ Le catalogue pourra ensuite accueillir les postes de répartition, les autotrans
 
 ## Scénarios et historique
 
+Le cycle de travail reprend les opérations utiles de Git et les applique aux objets du SIG.
+
+1. **Récupérer une révision.** Le client charge le scénario choisi et mémorise l’identifiant de la révision de départ.
+2. **Modifier et comparer.** L’éditeur prépare ses changements localement. Il peut les enregistrer en brouillon, reprendre son travail et consulter les écarts par ouvrage, tracé et raccordement.
+3. **Soumettre.** L’éditeur transmet explicitement un lot de changements avec un commentaire et sa révision de départ. Le serveur authentifie la demande, applique les droits et contrôle la cohérence du lot. Si la base a évolué, il signale les conflits à résoudre avant de finaliser la soumission.
+4. **Publier.** Un utilisateur habilité publie la révision retenue dans le scénario cible. L’historique conserve l’auteur, la date et les changements de chaque révision publiée.
+
 | Scénario | Fonctionnement |
 | --- | --- |
 | **Réseau actuel** | Réseau de référence publié. L’éditeur prépare ses modifications dans un brouillon qu’un utilisateur habilité peut publier. |
@@ -44,7 +52,7 @@ L’utilisateur peut passer d’un scénario à l’autre et afficher leurs éca
 
 ## Hébergement, accès et sauvegardes
 
-- **Hébergement.** L’application est déployée sur un serveur interne et accessible en HTTPS. PostgreSQL est accessible depuis le réseau privé.
+- **Hébergement.** Le client communique avec le service SIGnal sur un canal chiffré. Le port du service peut être transféré selon la configuration de l’hôte. PostgreSQL reste accessible depuis le réseau privé.
 - **Profils.** Le lecteur consulte les données autorisées. L’éditeur peut aussi modifier les brouillons et les jeux de données pour lesquels il dispose du droit d’écriture. Le publieur peut publier les révisions. L’administrateur gère les profils et les autorisations.
 - **Accès par jeu de données.** Un profil peut consulter les tronçons et les postes avec un accès restreint aux PRM ou aux incidents. L’API applique les mêmes droits aux cartes, aux fiches, aux recherches et aux parcours réseau. Les accès SQL autorisés peuvent être limités par table ou par vue.
 - **Sauvegardes.** La sauvegarde est automatisée, chiffrée et conservée hors du serveur. Une restauration est testée sur une instance distincte. Les révisions conservent les états métier publiés. Les sauvegardes permettent de rétablir le service et ses données après une panne.
@@ -55,8 +63,8 @@ L’utilisateur peut passer d’un scénario à l’autre et afficher leurs éca
 | --- | --- |
 | **1. Cadrer le secteur pilote** | Décrire un réseau fictif ou autorisé, ouvrage par ouvrage et borne par borne. Le jeu comprend un départ HTA, deux postes HTA/BT, une dérivation BT, une colonne montante et quelques points de raccordement. Fixer les attributs obligatoires et les règles de raccordement du pilote. |
 | **2. Valider le modèle SQL et électrique** | Charger le pilote dans PostGIS et parcourir le réseau d’un point BT au poste source. Vérifier la traversée du transformateur, l’effet d’un interrupteur ouvert et l’indépendance de deux tronçons qui se croisent sans connexion déclarée. |
-| **3. Livrer la carte et l’édition** | Filtrer les couches, consulter les fiches, modifier un tracé et un raccordement, puis ouvrir et éditer un schéma interne. Tester la consultation et l’édition depuis un poste Windows dès ce jalon. |
-| **4. Livrer les scénarios** | Publier le réseau actuel, créer les deux scénarios, afficher les écarts, traiter un conflit lors d’un recalage et reprendre un raccordement réalisé dans un brouillon du réseau actuel. |
+| **3. Livrer le client Windows, la carte et l’édition locale** | Installer le logiciel sur Windows, se connecter au serveur Rust, récupérer une révision du pilote, filtrer les couches et consulter les fiches. Modifier localement un tracé, un raccordement et un schéma interne, puis fermer et rouvrir le brouillon en retrouvant les changements. Ce jalon reste ouvert après la V0.2.2. |
+| **4. Livrer les révisions partagées et les scénarios** | Comparer et soumettre un lot de modifications depuis le client, valider les droits et la cohérence du lot côté serveur, examiner les conflits, publier et consulter l’historique. Créer les deux scénarios d’évolution et reprendre un raccordement réalisé dans le réseau actuel. |
 | **5. Déployer et recetter** | Vérifier les droits sur le serveur, restaurer une sauvegarde sur une instance distincte et rejouer depuis Windows le parcours complet, de la connexion à la publication d’une révision selon les droits du profil. Vérifier sous Windows chaque utilitaire utilisateur livré. |
 
 ## Secteur pilote du jalon 1
@@ -128,7 +136,9 @@ cargo run -- trace point-house-2 --close switch-1
 
 La commande affiche un chemin vers un poste source ou signale l’absence de chemin et les interrupteurs ouverts en limite du parcours. L’option `--close` simule une fermeture pour le calcul et laisse l’état en base intact. `verify-pilot` rejoue les cas de recette du jalon 2 sur les données chargées et vérifie avec PostGIS que les deux tronçons se croisent sans borne sur un nœud commun.
 
-## V0.3 — ouvrir la carte et éditer le pilote
+## V0.2.2 — prototype de carte et d’édition
+
+Cette version intermédiaire sert à valider la représentation du réseau et les interactions d’édition sur le pilote. Le livrable du jalon 3 est le client de bureau Windows décrit plus haut.
 
 Réutilisez la base `signal_pilot` chargée à la V0.2. Sur Ubuntu 26.04, `sudo apt install nodejs npm` fournit les outils de compilation de l’interface. Node.js 22.12 ou ultérieur est requis dans la série 22.
 
@@ -150,7 +160,7 @@ Ouvrez [SIGnal sur le port 3000](http://127.0.0.1:3000). Au démarrage, le serve
 
 Les modifications sont enregistrées directement en base. Pour conserver la recette V0.2 d’origine, utilisez une base pilote distincte pour vos essais d’édition ou restaurez les valeurs après l’essai.
 
-### Essai depuis Windows
+### Essai du prototype depuis Windows
 
 L’interface s’ouvre dans un navigateur récent comme Edge ou Chrome. Rust, Node.js et PostgreSQL sont utilisés côté développement ou serveur. Sur un poste Windows distinct, si SSH est déjà accessible sur l’hôte Ubuntu, ouvrez un tunnel depuis PowerShell et gardez-le actif pendant l’essai.
 
@@ -158,4 +168,4 @@ L’interface s’ouvre dans un navigateur récent comme Edge ou Chrome. Rust, N
 ssh -N -L 3000:127.0.0.1:3000 utilisateur@hote-ubuntu
 ```
 
-Ouvrez ensuite [SIGnal sur le port 3000](http://127.0.0.1:3000) dans le navigateur Windows. Remplacez `utilisateur@hote-ubuntu` par votre compte et l’adresse de l’hôte. Le serveur de développement écoute sur `127.0.0.1`. Les profils et l’hébergement partagé en HTTPS seront traités au jalon 5.
+Ouvrez ensuite [SIGnal sur le port 3000](http://127.0.0.1:3000) dans le navigateur Windows. Remplacez `utilisateur@hote-ubuntu` par votre compte et l’adresse de l’hôte. Le serveur de développement écoute sur `127.0.0.1`.
