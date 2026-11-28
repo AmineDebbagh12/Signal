@@ -15,11 +15,12 @@ fn main() -> ExitCode {
         ["load-pilot"] => load_pilot(),
         ["verify-pilot"] => verify_pilot(),
         ["serve"] => web::serve(),
+        ["serve-client"] => web::serve_client(),
         ["trace", point] => trace(point, None),
         ["trace", point, "--close", switch] => trace(point, Some(switch)),
         _ => {
             eprintln!(
-                "Utilisation : cargo run -- <check-pilot | load-pilot | verify-pilot | serve | trace POINT [--close INTERRUPTEUR]>"
+                "Utilisation : cargo run -- <check-pilot | load-pilot | verify-pilot | serve-client | serve | trace POINT [--close INTERRUPTEUR]>"
             );
             return ExitCode::from(2);
         }

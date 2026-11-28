@@ -9,7 +9,81 @@ SIGnal sera livré sous la forme de deux logiciels.
 - **Serveur SIGnal.** Un programme Rust lancé sur une machine hôte, qui gère les connexions des clients, les droits, les règles électriques et les révisions. Il s’appuie sur PostgreSQL/PostGIS pour le stockage spatial et les requêtes SQL. Le service applicatif est joignable sur le réseau interne ou via un transfert de port si nécessaire. Le développement peut se faire sous Ubuntu et le serveur peut tourner sous Linux.
 - **Client SIGnal.** Une application de bureau installable sous Windows, avec Rust comme base privilégiée. L’utilisateur configure l’adresse du serveur et s’identifie depuis le logiciel. Le client interroge le serveur, affiche la carte, les fiches et les schémas internes, et permet aux éditeurs de préparer des modifications dans une copie de travail locale. Windows est également obligatoire pour les éventuels utilitaires livrés aux utilisateurs.
 
-Les lectures du client s’appuient sur des requêtes SQL exécutées sur le serveur. La proposition de départ consiste à faire exécuter par le service SIGnal des requêtes préparées selon le profil et la révision demandée. Le besoin d’écrire du SQL libre depuis le logiciel, via un accès de lecture à des tables ou des vues autorisées, reste à confirmer. Les modifications du réseau passent par la soumission d’une révision au service SIGnal, qui valide l’ensemble des changements avant de les accepter.
+## Accès SQL et intégrations
+
+- **Dans le client Windows.** Un éditeur de requêtes permet aux utilisateurs habilités d’écrire leur propre SQL de lecture et d’en consulter les résultats. Les requêtes usuelles de la carte et des fiches peuvent rester intégrées au logiciel.
+- **Depuis une application externe.** Un outil SQL, un script ou une application métier peut se connecter à l’interface PostgreSQL avec son propre compte. L’accès est disponible indépendamment du client SIGnal.
+- **Données d’intégration.** Des vues documentées exposent les données selon les droits accordés. Elles fournissent des identifiants stables pour les jointures, les géométries PostGIS en Lambert‑93 et, pour les données versionnées, le scénario et la révision. Une intégration peut cibler la révision publiée courante ou une révision publiée précise pour reproduire ses résultats.
+- **Droits et modifications.** PostgreSQL applique les droits de lecture des comptes sur les vues et les jeux de données autorisés. Le client et les applications externes ont un accès SQL en lecture seule aux données SIGnal. Les changements du réseau passent par la soumission d’une révision au service SIGnal, qui valide l’ensemble du lot avant de l’accepter. [Privilèges PostgreSQL](https://www.postgresql.org/docs/current/ddl-priv.html)
+
+### Installer les vues SQL du pilote
+
+Depuis la racine du dépôt, après avoir chargé `signal_pilot`, installez les vues avec un administrateur PostgreSQL. L’exemple utilise le compte système `postgres` sur Ubuntu.
+
+```sh
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d signal_pilot < sql/003_read_access.sql
+```
+
+Dans PostgreSQL, créez un compte dédié par intégration et attribuez-lui le rôle `signal_sql_reader`. Le rôle `signal_sql_prm_reader` donne aussi accès aux références PRM et reprend les droits de lecture du pilote. Configurez le mode de connexion du compte selon l’hébergement. Pour une authentification par mot de passe avec `psql`, la commande interactive `\password signal_integration` définit le mot de passe du compte de l’exemple.
+
+```sql
+CREATE ROLE signal_integration LOGIN;
+GRANT signal_sql_reader TO signal_integration;
+```
+
+Le schéma `signal_read` expose les vues suivantes.
+
+| Vue | Données |
+| --- | --- |
+| `assets` | Ouvrages, noms, types, parents et états des interrupteurs. |
+| `nodes` | Nœuds, niveau de tension, périmètre interne éventuel et géométrie des nœuds extérieurs. |
+| `terminals` | Raccordement de chaque borne à un nœud. |
+| `spans` | Tronçons extérieurs et leurs tracés PostGIS. |
+| `asset_points` | Ouvrages ponctuels extérieurs, localisés sur leur première borne. |
+| `prm` | Références PRM renseignées, avec un droit de lecture distinct. |
+
+```sql
+SELECT id, name, round(ST_Length(geom)::numeric, 1) AS longueur_m
+FROM signal_read.spans
+WHERE kind = 'troncon_hta_souterrain'
+ORDER BY id;
+```
+
+Les géométries sont en Lambert‑93 (`EPSG:2154`). Les vues du pilote reflètent les données présentes en base. L’accès par scénario et par révision publiée sera ajouté au jalon 4.
+
+## Client de bureau du jalon 3
+
+Le client Rust est un exécutable distinct. Il récupère une copie du réseau pilote, affiche les couches et les schémas internes, et conserve les éditions sur le poste. Pour cet incrément, la référence affichée dans le client est une empreinte du réseau récupéré. L’identifiant d’une révision publiée, la soumission et les conflits seront gérés au jalon 4.
+
+### Lancer le serveur du client sur Ubuntu
+
+Depuis la racine du dépôt, avec PostgreSQL démarré et le pilote chargé, lancez le service de lecture du client.
+
+```sh
+export SIGNAL_DATABASE_URL="host=/var/run/postgresql dbname=signal_pilot user=$(id -un)"
+cargo run -- serve-client
+```
+
+Sur le poste Ubuntu, un second terminal peut lancer l’exécutable avec `cargo run --features desktop --bin signal-client`. Le service de développement écoute sur `127.0.0.1:3000` et fournit l’instantané du secteur fictif. À ce stade, utilisez-le en local ou via SSH pour le pilote. L’authentification et les restrictions de lecture du service applicatif font partie du déploiement avec les profils. Les droits de la console SQL sont déjà appliqués par PostgreSQL.
+
+### Lancer le client sous Windows
+
+Le binaire Windows s’appelle `signal-client.exe`. Pour le construire sur Windows avec Rust et la chaîne de compilation C++ de Visual Studio, lancez `cargo build --release --features desktop --bin signal-client` depuis le dépôt. L’exécutable se trouve dans `target\release\`. Il peut être lancé directement.
+
+Si le serveur et PostgreSQL tournent sur une autre machine, ouvrez un tunnel SSH depuis PowerShell et gardez-le actif tant que vous utilisez les connexions.
+
+```powershell
+ssh -N -L 3000:127.0.0.1:3000 -L 15432:127.0.0.1:5432 utilisateur@hote-ubuntu
+```
+
+Dans **Réseau**, indiquez `http://127.0.0.1:3000` et cliquez sur **Récupérer le réseau**. Pour retrouver les modifications après fermeture, le client enregistre sa copie de travail dans `%LOCALAPPDATA%\SIGnal\draft.json` sous Windows, ou dans `~/.local/share/signal/draft.json` sous Linux avec le dossier de données par défaut.
+
+- Sélectionnez `hta-01` pour ajouter ou retirer un sommet intermédiaire sur la carte.
+- Sélectionnez `point-house-1` pour modifier le nœud d’une borne. Le client vérifie le niveau de tension et le périmètre de raccordement.
+- Sélectionnez `poste-1` et ouvrez le schéma interne pour sélectionner et déplacer un composant.
+- Dans **Console SQL**, utilisez le compte d’intégration créé plus haut, la base `signal_pilot` et le port local `15432` si vous utilisez le tunnel de l’exemple, ou `5432` sur l’hôte de PostgreSQL. Exécutez une requête `SELECT` de votre choix. La console affiche jusqu’à 500 lignes et utilise une transaction en lecture seule.
+
+Les modifications appliquées depuis la carte ou une fiche restent dans la copie locale. Une requête SQL interroge les données du serveur et reflète donc le pilote partagé.
 
 ## Ouvrages et couches de la V1
 
@@ -52,7 +126,7 @@ L’utilisateur peut passer d’un scénario à l’autre et afficher leurs éca
 
 ## Hébergement, accès et sauvegardes
 
-- **Hébergement.** Le client communique avec le service SIGnal sur un canal chiffré. Le port du service peut être transféré selon la configuration de l’hôte. PostgreSQL reste accessible depuis le réseau privé.
+- **Hébergement.** Le client communique avec le service SIGnal sur un canal chiffré. Le port du service peut être transféré selon la configuration de l’hôte. Les connexions SQL sont réservées aux utilisateurs et aux applications autorisés, sur le réseau privé ou par accès distant sécurisé.
 - **Profils.** Le lecteur consulte les données autorisées. L’éditeur peut aussi modifier les brouillons et les jeux de données pour lesquels il dispose du droit d’écriture. Le publieur peut publier les révisions. L’administrateur gère les profils et les autorisations.
 - **Accès par jeu de données.** Un profil peut consulter les tronçons et les postes avec un accès restreint aux PRM ou aux incidents. L’API applique les mêmes droits aux cartes, aux fiches, aux recherches et aux parcours réseau. Les accès SQL autorisés peuvent être limités par table ou par vue.
 - **Sauvegardes.** La sauvegarde est automatisée, chiffrée et conservée hors du serveur. Une restauration est testée sur une instance distincte. Les révisions conservent les états métier publiés. Les sauvegardes permettent de rétablir le service et ses données après une panne.
@@ -63,9 +137,9 @@ L’utilisateur peut passer d’un scénario à l’autre et afficher leurs éca
 | --- | --- |
 | **1. Cadrer le secteur pilote** | Décrire un réseau fictif ou autorisé, ouvrage par ouvrage et borne par borne. Le jeu comprend un départ HTA, deux postes HTA/BT, une dérivation BT, une colonne montante et quelques points de raccordement. Fixer les attributs obligatoires et les règles de raccordement du pilote. |
 | **2. Valider le modèle SQL et électrique** | Charger le pilote dans PostGIS et parcourir le réseau d’un point BT au poste source. Vérifier la traversée du transformateur, l’effet d’un interrupteur ouvert et l’indépendance de deux tronçons qui se croisent sans connexion déclarée. |
-| **3. Livrer le client Windows, la carte et l’édition locale** | Installer le logiciel sur Windows, se connecter au serveur Rust, récupérer une révision du pilote, filtrer les couches et consulter les fiches. Modifier localement un tracé, un raccordement et un schéma interne, puis fermer et rouvrir le brouillon en retrouvant les changements. Ce jalon reste ouvert après la V0.2.2. |
-| **4. Livrer les révisions partagées et les scénarios** | Comparer et soumettre un lot de modifications depuis le client, valider les droits et la cohérence du lot côté serveur, examiner les conflits, publier et consulter l’historique. Créer les deux scénarios d’évolution et reprendre un raccordement réalisé dans le réseau actuel. |
-| **5. Déployer et recetter** | Vérifier les droits sur le serveur, restaurer une sauvegarde sur une instance distincte et rejouer depuis Windows le parcours complet, de la connexion à la publication d’une révision selon les droits du profil. Vérifier sous Windows chaque utilitaire utilisateur livré. |
+| **3. Livrer le client Windows, la carte et l’édition locale** | Installer le logiciel sur Windows, se connecter au serveur Rust, récupérer une révision du pilote, filtrer les couches et consulter les fiches. Modifier localement un tracé, un raccordement et un schéma interne, puis fermer et rouvrir le brouillon en retrouvant les changements. Exécuter une requête SQL de son choix sur les vues du pilote depuis le logiciel et depuis un outil externe. Ce jalon reste ouvert après la V0.2.2. |
+| **4. Livrer les révisions partagées et les scénarios** | Comparer et soumettre un lot de modifications depuis le client, valider les droits et la cohérence du lot côté serveur, examiner les conflits, publier et consulter l’historique. Créer les deux scénarios d’évolution, reprendre un raccordement réalisé dans le réseau actuel et interroger une révision publiée précise via les vues SQL. |
+| **5. Déployer et recetter** | Vérifier les droits sur le serveur depuis le client Windows et une application externe. Confirmer qu’un compte SQL peut lire ses données autorisées et que PostgreSQL refuse une écriture ou l’accès à un jeu interdit. Restaurer une sauvegarde sur une instance distincte et rejouer depuis Windows le parcours complet jusqu’à la publication. Vérifier sous Windows chaque utilitaire utilisateur livré. |
 
 ## Secteur pilote du jalon 1
 

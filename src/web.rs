@@ -14,8 +14,16 @@ use tower_http::services::ServeDir;
 use crate::{database, pilot};
 
 pub fn serve() -> Result<(), String> {
+    start(true)
+}
+
+pub fn serve_client() -> Result<(), String> {
+    start(false)
+}
+
+fn start(prototype: bool) -> Result<(), String> {
     let dist = std::path::Path::new("web/dist");
-    if !dist.join("index.html").is_file() {
+    if prototype && !dist.join("index.html").is_file() {
         return Err("Interface absente. Lancez npm ci puis npm run build dans web/.".into());
     }
     let port = std::env::var("SIGNAL_PORT")
@@ -39,14 +47,16 @@ pub fn serve() -> Result<(), String> {
         .map_err(|error| database::describe(&error))?;
     tx.commit().map_err(|error| database::describe(&error))?;
 
-    let app = Router::new()
-        .route("/api/network", get(network))
-        .route("/api/assets/{id}", patch(update_asset))
-        .route("/api/assets/{id}/terminals/{role}", put(reconnect))
-        .route("/api/assets/{id}/shape", put(update_shape))
-        .route("/api/assets/{id}/diagram", put(update_diagram))
-        .fallback_service(ServeDir::new(dist))
-        .layer(middleware::from_fn(require_local_host));
+    let mut app = Router::new().route("/api/network", get(network));
+    if prototype {
+        app = app
+            .route("/api/assets/{id}", patch(update_asset))
+            .route("/api/assets/{id}/terminals/{role}", put(reconnect))
+            .route("/api/assets/{id}/shape", put(update_shape))
+            .route("/api/assets/{id}/diagram", put(update_diagram))
+            .fallback_service(ServeDir::new(dist));
+    }
+    let app = app.layer(middleware::from_fn(require_local_host));
     tokio::runtime::Runtime::new()
         .map_err(|error| error.to_string())?
         .block_on(async {
