@@ -58,3 +58,28 @@ L’utilisateur peut passer d’un scénario à l’autre et afficher leurs éca
 | **3. Livrer la carte et l’édition** | Filtrer les couches, consulter les fiches, modifier un tracé et un raccordement, puis ouvrir et éditer un schéma interne. Tester la consultation et l’édition depuis un poste Windows dès ce jalon. |
 | **4. Livrer les scénarios** | Publier le réseau actuel, créer les deux scénarios, afficher les écarts, traiter un conflit lors d’un recalage et reprendre un raccordement réalisé dans un brouillon du réseau actuel. |
 | **5. Déployer et recetter** | Vérifier les droits sur le serveur, restaurer une sauvegarde sur une instance distincte et rejouer depuis Windows le parcours complet, de la connexion à la publication d’une révision selon les droits du profil. Vérifier sous Windows chaque utilitaire utilisateur livré. |
+
+## Secteur pilote du jalon 1
+
+Le secteur des Tilleuls est fictif. Il comprend un départ HTA qui dessert deux postes HTA/BT, un réseau BT avec dérivation, une colonne montante à deux logements et quatre points de raccordement. Les références PRM du jeu sont fictives.
+
+- [Nœuds du pilote](data/pilot/nodes.tsv). L’identifiant et le niveau de tension HTA ou BT sont obligatoires. Un nœud extérieur a deux coordonnées Lambert‑93. Un nœud interne indique le poste ou la colonne auquel il appartient.
+- [Ouvrages et bornes du pilote](data/pilot/assets.tsv). Chaque ouvrage a un identifiant, un type, un nom et les bornes requises par son type. Chaque borne indique le nœud auquel elle est raccordée. Le parent est obligatoire pour les composants internes. L’état est obligatoire pour les interrupteurs. La référence PRM est facultative pour les points de raccordement. Les champs facultatifs sans valeur sont marqués par `-`.
+
+Le raccordement se fait sur un identifiant de nœud commun, avec un niveau de tension compatible pour chaque borne. Les bornes d’un ouvrage intérieur utilisent les nœuds de son schéma ou les nœuds d’interface déclarés par son parent. Les postes et la colonne délimitent leurs schémas. Le passage HTA/BT est représenté par le transformateur à l’intérieur de chaque poste. Les tronçons extérieurs du pilote sont des segments droits entre les coordonnées de leurs deux nœuds.
+
+### Cas de recette pour le jalon 2
+
+| Cas | Résultat attendu |
+| --- | --- |
+| Remonter depuis `point-flat-1` | Le chemin passe par la colonne, le transformateur `p1-transformer` et le départ HTA jusqu’à `source-1`. |
+| Remonter depuis `point-house-2` | Le chemin s’arrête à `switch-1` dans son état initial ouvert. Avec l’interrupteur fermé, il atteint `source-1` en passant par `p2-transformer`. |
+| Croiser `hta-01` et `hta-04` | Les deux segments se croisent en carte sans nœud partagé à l’intersection. |
+
+### Vérifier le jeu de données
+
+```sh
+cargo run -- check-pilot
+```
+
+La commande Rust valide la structure des fichiers, l’unicité des identifiants, les bornes, la compatibilité de tension et les limites entre les schémas internes et le réseau extérieur. Elle renvoie un code de sortie d’erreur en cas de données invalides. Le chargement dans PostGIS et l’exécution des parcours réseau font partie du jalon 2.

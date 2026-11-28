@@ -1,0 +1,31 @@
+id	type	parent	name	state	prm	terminals
+source-1	poste_source	-	Poste source des Tilleuls	-	-	depart=hta-source
+hta-01	troncon_hta_aerien	-	Départ des Tilleuls	-	-	a=hta-source,b=hta-branch
+hta-02	troncon_hta_aerien	-	Branche vers le poste 1	-	-	a=hta-branch,b=hta-poste-1
+switch-1	interrupteur_hta_aerien	-	Interrupteur de la branche sud	ouvert	-	amont=hta-branch,aval=hta-after-switch
+hta-03	troncon_hta_souterrain	-	Liaison vers la boîte de jonction	-	-	a=hta-after-switch,b=hta-joint
+joint-1	boite_jonction_hta	-	Boîte de jonction de la branche sud	-	-	raccord=hta-joint
+hta-04	troncon_hta_souterrain	-	Branche vers le poste 2	-	-	a=hta-joint,b=hta-poste-2
+poste-1	poste_hta_bt	-	Poste HTA/BT des Érables	-	-	hta=hta-poste-1,bt=bt-poste-1
+poste-2	poste_hta_bt	-	Poste HTA/BT du Moulin	-	-	hta=hta-poste-2,bt=bt-poste-2
+p1-hta	tableau_hta	poste-1	Tableau HTA des Érables	-	-	entree=hta-poste-1,sortie=p1-table-hta
+p1-switch	interrupteur_hta_interne	poste-1	Interrupteur du poste des Érables	ferme	-	amont=p1-table-hta,aval=p1-transformer-hta
+p1-transformer	transformateur_hta_bt	poste-1	Transformateur des Érables	-	-	hta=p1-transformer-hta,bt=p1-transformer-bt
+p1-bt	tableau_bt	poste-1	Tableau BT des Érables	-	-	entree=p1-transformer-bt,sortie=bt-poste-1
+p2-hta	tableau_hta	poste-2	Tableau HTA du Moulin	-	-	entree=hta-poste-2,sortie=p2-table-hta
+p2-switch	interrupteur_hta_interne	poste-2	Interrupteur du poste du Moulin	ferme	-	amont=p2-table-hta,aval=p2-transformer-hta
+p2-transformer	transformateur_hta_bt	poste-2	Transformateur du Moulin	-	-	hta=p2-transformer-hta,bt=p2-transformer-bt
+p2-bt	tableau_bt	poste-2	Tableau BT du Moulin	-	-	entree=p2-transformer-bt,sortie=bt-poste-2
+bt-01	troncon_bt_souterrain	-	Sortie BT des Érables	-	-	a=bt-poste-1,b=bt-branch
+emergence-1	emergence_bt	-	Émergence de la rue des Érables	-	-	raccord=bt-branch
+bt-02	troncon_bt_souterrain	-	Branchement de l’immeuble	-	-	a=bt-branch,b=bt-column
+bt-03	troncon_bt_aerien	-	Branchement de la maison des Érables	-	-	a=bt-branch,b=bt-house-1
+bt-04	troncon_bt_souterrain	-	Branchement de la maison du Moulin	-	-	a=bt-poste-2,b=bt-house-2
+column-1	colonne_montante	-	Colonne de l’immeuble des Érables	-	-	entree=bt-column
+column-feed	liaison_colonne_bt	column-1	Alimentation de la colonne	-	-	a=bt-column,b=column-branch
+column-line-1	liaison_colonne_bt	column-1	Dérivation vers le logement 1	-	-	a=column-branch,b=column-flat-1
+column-line-2	liaison_colonne_bt	column-1	Dérivation vers le logement 2	-	-	a=column-branch,b=column-flat-2
+point-flat-1	point_raccordement	column-1	Logement 1	-	PILOTE-001	raccord=column-flat-1
+point-flat-2	point_raccordement	column-1	Logement 2	-	-	raccord=column-flat-2
+point-house-1	point_raccordement	-	Maison des Érables	-	PILOTE-002	raccord=bt-house-1
+point-house-2	point_raccordement	-	Maison du Moulin	-	PILOTE-003	raccord=bt-house-2
