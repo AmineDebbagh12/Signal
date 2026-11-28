@@ -82,4 +82,48 @@ Le raccordement se fait sur un identifiant de nœud commun, avec un niveau de te
 cargo run -- check-pilot
 ```
 
-La commande Rust valide la structure des fichiers, l’unicité des identifiants, les bornes, la compatibilité de tension et les limites entre les schémas internes et le réseau extérieur. Elle renvoie un code de sortie d’erreur en cas de données invalides. Le chargement dans PostGIS et l’exécution des parcours réseau font partie du jalon 2.
+La commande Rust valide la structure des fichiers, l’unicité des identifiants, les bornes, la compatibilité de tension et les limites entre les schémas internes et le réseau extérieur. Elle renvoie un code de sortie d’erreur en cas de données invalides.
+
+## V0.2 — charger et parcourir le pilote
+
+Les commandes Cargo s’exécutent depuis le dossier `Signal`, qui contient `Cargo.toml` et ce README. Pour un dépôt cloné dans `~/Documents/code/test/Signal`, utilisez `cd ~/Documents/code/test/Signal`.
+
+### Première installation sur Ubuntu 26.04
+
+Installez PostgreSQL 18, son client et PostGIS. Le paquet `postgresql-client-common` peut fournir la commande `createdb` alors que le client d’une version précise reste à installer. [Documentation PostgreSQL pour Ubuntu](https://www.postgresql.org/download/linux/ubuntu/) · [Installation de PostGIS](https://postgis.net/documentation/getting_started/install_ubuntu/)
+
+```sh
+sudo apt update
+sudo apt install postgresql-18 postgresql-client-18 postgresql-18-postgis-3
+pg_lsclusters
+```
+
+La configuration standard affiche un cluster `18 main` avec le statut `online`. S’il est indiqué `down`, démarrez-le avec `sudo pg_ctlcluster 18 main start`. Si la liste est vide après installation, créez le cluster par défaut avec `sudo pg_createcluster 18 main --start`.
+
+Sur une installation neuve, créez le rôle qui correspond à votre compte Ubuntu, puis la base et son extension. Si le rôle existe déjà, passez directement à `createdb`. Si la base pilote existe déjà et vous appartient, passez directement à la commande `psql`.
+
+```sh
+sudo -u postgres createuser "$(id -un)"
+sudo -u postgres createdb --owner="$(id -un)" signal_pilot
+sudo -u postgres psql -d signal_pilot -c 'CREATE EXTENSION IF NOT EXISTS postgis;'
+```
+
+### Charger les données et exécuter la recette
+
+```sh
+export SIGNAL_DATABASE_URL="host=/var/run/postgresql dbname=signal_pilot user=$(id -un)"
+cargo run -- load-pilot
+cargo run -- verify-pilot
+```
+
+Cet exemple Ubuntu utilise le socket Unix local et suppose que le rôle PostgreSQL correspond à l’utilisateur système. Le client de développement de la V0.2 utilise une connexion sans TLS. Le chargement applique le [schéma SQL](sql/001_network.sql) et importe les ouvrages, les nœuds et les bornes dans une transaction. Il s’arrête si le schéma `signal` contient déjà des données.
+
+Les nœuds extérieurs sont enregistrés comme points PostGIS en `EPSG:2154`. La vue `signal.span` expose les tronçons extérieurs sous forme de lignes dans le même système de coordonnées. La connectivité est calculée à partir des bornes et des nœuds stockés.
+
+```sh
+cargo run -- trace point-flat-1
+cargo run -- trace point-house-2
+cargo run -- trace point-house-2 --close switch-1
+```
+
+La commande affiche un chemin vers un poste source ou signale l’absence de chemin et les interrupteurs ouverts en limite du parcours. L’option `--close` simule une fermeture pour le calcul et laisse l’état en base intact. `verify-pilot` rejoue les cas de recette du jalon 2 sur les données chargées et vérifie avec PostGIS que les deux tronçons se croisent sans borne sur un nœud commun.

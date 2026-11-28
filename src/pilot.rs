@@ -1,21 +1,38 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, PartialEq, Eq)]
-enum Voltage {
+pub(crate) enum Voltage {
     Hta,
     Bt,
 }
 
-struct Node<'a> {
-    voltage: Voltage,
-    scope: Option<&'a str>,
-    coordinates: Option<(f64, f64)>,
+impl Voltage {
+    pub(crate) fn as_str(&self) -> &'static str {
+        match self {
+            Self::Hta => "HTA",
+            Self::Bt => "BT",
+        }
+    }
 }
 
-struct Asset<'a> {
-    kind: &'a str,
-    parent: Option<&'a str>,
-    terminals: Vec<(&'a str, &'a str)>,
+pub(crate) struct Node<'a> {
+    pub voltage: Voltage,
+    pub scope: Option<&'a str>,
+    pub coordinates: Option<(f64, f64)>,
+}
+
+pub(crate) struct Asset<'a> {
+    pub kind: &'a str,
+    pub parent: Option<&'a str>,
+    pub name: &'a str,
+    pub state: Option<&'a str>,
+    pub prm: Option<&'a str>,
+    pub terminals: Vec<(&'a str, &'a str)>,
+}
+
+pub(crate) struct Pilot<'a> {
+    pub nodes: BTreeMap<&'a str, Node<'a>>,
+    pub assets: BTreeMap<&'a str, Asset<'a>>,
 }
 
 enum Placement {
@@ -88,6 +105,18 @@ fn rules(kind: &str) -> Option<Rules> {
     })
 }
 
+pub(crate) fn terminal_voltage(kind: &str, role: &str) -> Option<&'static str> {
+    rules(kind)?
+        .terminals
+        .iter()
+        .find(|(expected, _)| *expected == role)
+        .map(|(_, voltage)| voltage.as_str())
+}
+
+pub(crate) fn is_span(kind: &str) -> bool {
+    rules(kind).is_some_and(|rules| rules.span)
+}
+
 pub struct Summary {
     pub assets: usize,
     pub nodes: usize,
@@ -95,10 +124,29 @@ pub struct Summary {
 }
 
 pub fn check(nodes: &str, assets: &str) -> Result<Summary, String> {
+    let pilot = read(nodes, assets)?;
+    Ok(Summary {
+        assets: pilot.assets.len(),
+        nodes: pilot.nodes.len(),
+        terminals: pilot
+            .assets
+            .values()
+            .map(|asset| asset.terminals.len())
+            .sum(),
+    })
+}
+
+pub(crate) fn bundled() -> Result<Pilot<'static>, String> {
+    read(
+        include_str!("../data/pilot/nodes.tsv"),
+        include_str!("../data/pilot/assets.tsv"),
+    )
+}
+
+fn read<'a>(nodes: &'a str, assets: &'a str) -> Result<Pilot<'a>, String> {
     let nodes = read_nodes(nodes)?;
     let assets = read_assets(assets)?;
     let mut used_nodes = BTreeSet::new();
-    let mut terminal_count = 0;
 
     for (&id, asset) in &assets {
         let parent = asset.parent.and_then(|parent| assets.get(parent));
@@ -143,7 +191,6 @@ pub fn check(nodes: &str, assets: &str) -> Result<Summary, String> {
                 ));
             }
             used_nodes.insert(*node_id);
-            terminal_count += 1;
         }
 
         if rules.span {
@@ -159,11 +206,7 @@ pub fn check(nodes: &str, assets: &str) -> Result<Summary, String> {
         return Err(format!("{id} : nœud inutilisé"));
     }
 
-    Ok(Summary {
-        assets: assets.len(),
-        nodes: nodes.len(),
-        terminals: terminal_count,
-    })
+    Ok(Pilot { nodes, assets })
 }
 
 fn read_nodes(input: &str) -> Result<BTreeMap<&str, Node<'_>>, String> {
@@ -238,6 +281,9 @@ fn read_assets(input: &str) -> Result<BTreeMap<&str, Asset<'_>>, String> {
         let asset = Asset {
             kind,
             parent: optional(parent),
+            name,
+            state: optional(state),
+            prm: optional(prm),
             terminals,
         };
         if id == "-" || assets.insert(id, asset).is_some() {
