@@ -1,6 +1,7 @@
 mod database;
 mod pilot;
 mod topology;
+mod web;
 
 use std::{env, process::ExitCode};
 
@@ -13,11 +14,12 @@ fn main() -> ExitCode {
         ["check-pilot"] => check_pilot(),
         ["load-pilot"] => load_pilot(),
         ["verify-pilot"] => verify_pilot(),
+        ["serve"] => web::serve(),
         ["trace", point] => trace(point, None),
         ["trace", point, "--close", switch] => trace(point, Some(switch)),
         _ => {
             eprintln!(
-                "Utilisation : cargo run -- <check-pilot | load-pilot | verify-pilot | trace POINT [--close INTERRUPTEUR]>"
+                "Utilisation : cargo run -- <check-pilot | load-pilot | verify-pilot | serve | trace POINT [--close INTERRUPTEUR]>"
             );
             return ExitCode::from(2);
         }

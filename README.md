@@ -127,3 +127,35 @@ cargo run -- trace point-house-2 --close switch-1
 ```
 
 La commande affiche un chemin vers un poste source ou signale l’absence de chemin et les interrupteurs ouverts en limite du parcours. L’option `--close` simule une fermeture pour le calcul et laisse l’état en base intact. `verify-pilot` rejoue les cas de recette du jalon 2 sur les données chargées et vérifie avec PostGIS que les deux tronçons se croisent sans borne sur un nœud commun.
+
+## V0.3 — ouvrir la carte et éditer le pilote
+
+Réutilisez la base `signal_pilot` chargée à la V0.2. Sur Ubuntu 26.04, `sudo apt install nodejs npm` fournit les outils de compilation de l’interface. Node.js 22.12 ou ultérieur est requis dans la série 22.
+
+Depuis la racine du dépôt, compilez l’interface et démarrez SIGnal.
+
+```sh
+npm ci --prefix web
+npm run build --prefix web
+export SIGNAL_DATABASE_URL="host=/var/run/postgresql dbname=signal_pilot user=$(id -un)"
+cargo run -- serve
+```
+
+Ouvrez [SIGnal sur le port 3000](http://127.0.0.1:3000). Au démarrage, le serveur applique la [migration de l’éditeur](sql/002_editor.sql) et conserve les ouvrages déjà chargés. Le rôle qui lance le serveur doit pouvoir créer les tables de l’éditeur dans le schéma `signal` et remplacer la vue `signal.span`. Arrêtez le serveur avec Ctrl+C.
+
+- **Consulter la carte.** Activez les couches HTA, BT, ouvrages ou nœuds. Sélectionnez un ouvrage sur la carte ou recherchez-le par nom, identifiant ou PRM.
+- **Modifier un tracé.** Sélectionnez `hta-01`, cliquez sur **Modifier le tracé**, puis ajoutez ou retirez des sommets intermédiaires et enregistrez. Les extrémités suivent les nœuds raccordés.
+- **Modifier un raccordement.** Choisissez un nœud dans la section **Raccordements**, puis cliquez sur **Appliquer**. Le serveur vérifie notamment la tension du nœud et son appartenance au réseau extérieur, au schéma interne ou à son interface.
+- **Éditer un schéma.** Depuis `poste-1`, ouvrez le schéma interne et choisissez un composant. Sa fiche permet de modifier ses propriétés, ses raccordements et sa position. Le schéma de `column-1` fonctionne de la même façon.
+
+Les modifications sont enregistrées directement en base. Pour conserver la recette V0.2 d’origine, utilisez une base pilote distincte pour vos essais d’édition ou restaurez les valeurs après l’essai.
+
+### Essai depuis Windows
+
+L’interface s’ouvre dans un navigateur récent comme Edge ou Chrome. Rust, Node.js et PostgreSQL sont utilisés côté développement ou serveur. Sur un poste Windows distinct, si SSH est déjà accessible sur l’hôte Ubuntu, ouvrez un tunnel depuis PowerShell et gardez-le actif pendant l’essai.
+
+```powershell
+ssh -N -L 3000:127.0.0.1:3000 utilisateur@hote-ubuntu
+```
+
+Ouvrez ensuite [SIGnal sur le port 3000](http://127.0.0.1:3000) dans le navigateur Windows. Remplacez `utilisateur@hote-ubuntu` par votre compte et l’adresse de l’hôte. Le serveur de développement écoute sur `127.0.0.1`. Les profils et l’hébergement partagé en HTTPS seront traités au jalon 5.

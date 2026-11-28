@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#142b30">
+    <title>SIGnal · Secteur des Tilleuls</title>
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="SIGnal, accueil"><span class="brand-mark" aria-hidden="true">ϟ</span>SIGnal</a>
+      <span class="topbar-divider"></span>
+      <span class="project">Secteur pilote des Tilleuls</span>
+      <span class="version">V0.3</span>
+    </header>
+    <main class="workspace">
+      <aside class="sidebar" aria-label="Couches et recherche">
+        <div class="sidebar-top">
+          <h1>Réseau électrique</h1>
+          <label class="search-label" for="search">Rechercher un ouvrage</label>
+          <input id="search" type="search" placeholder="Nom, identifiant ou PRM">
+        </div>
+        <fieldset class="layers">
+          <legend>Couches</legend>
+          <label><input type="checkbox" data-layer="hta" checked><span class="swatch hta"></span>Tronçons HTA</label>
+          <label><input type="checkbox" data-layer="bt" checked><span class="swatch bt"></span>Tronçons BT</label>
+          <label><input type="checkbox" data-layer="assets" checked><span class="swatch asset"></span>Ouvrages</label>
+          <label><input type="checkbox" data-layer="nodes"><span class="swatch node"></span>Nœuds de connexion</label>
+        </fieldset>
+        <div class="list-heading"><h2>Ouvrages</h2><span id="count"></span></div>
+        <ul id="asset-list"></ul>
+      </aside>
+      <section class="surface" aria-label="Visualisation du réseau">
+        <div class="viewbar">
+          <button type="button" id="map-tab" aria-pressed="true">Carte du réseau</button>
+          <button type="button" id="diagram-tab" aria-pressed="false" hidden>Schéma interne</button>
+          <span id="view-context">Lambert-93</span>
+        </div>
+        <div id="map-view" class="map-view">
+          <div id="map" tabindex="0" aria-label="Carte Lambert-93 du réseau électrique"></div>
+          <button type="button" id="fit" class="fit">Recentrer</button>
+          <div class="map-key" aria-label="Légende">
+            <span><i class="swatch hta"></i>HTA</span><span><i class="swatch bt"></i>BT</span>
+            <span><i class="swatch buried"></i>Souterrain</span>
+          </div>
+          <span id="coordinates">X / Y en mètres</span>
+        </div>
+        <section id="diagram-view" class="diagram-view" hidden>
+          <div class="diagram-header"><h2 id="diagram-title"></h2><p>Choisissez un composant pour modifier sa fiche, ses raccordements ou sa position.</p></div>
+          <div class="diagram-scroll">
+            <div id="diagram-board" class="diagram-board">
+              <canvas id="diagram-links" aria-hidden="true"></canvas>
+              <div id="diagram-components"></div>
+            </div>
+          </div>
+          <p id="diagram-legend" class="diagram-legend"></p>
+        </section>
+      </section>
+      <aside class="inspector" aria-label="Fiche ouvrage">
+        <h2>Fiche ouvrage</h2>
+        <div id="details"><p class="muted">Sélectionnez un ouvrage dans la liste ou sur la carte.</p></div>
+      </aside>
+    </main>
+    <div id="status" class="status" role="status" aria-live="polite">Chargement du réseau…</div>
+  </body>
+</html>
